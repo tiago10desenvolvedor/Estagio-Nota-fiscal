@@ -1,0 +1,20 @@
+{
+    "version": "0.2.0",
+
+    "configurations": [
+        {
+            "name": "Attach to Edge",
+            "type": "msedge",
+            "request": "attach",
+            "port": 9222,
+            "webRoot": "${workspaceFolder}"
+        },
+
+        {
+            "name": "Abrir Estagio.html no Edge",
+            "type": "msedge",
+            "request": "launch",
+            "file": "c:/Users/tiago/Estagio-Nota Fiscal/Estagio.html"
+        }
+    ]
+}

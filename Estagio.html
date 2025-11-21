@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<title>Emissão de NFS-e</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    input, textarea, select {
+        width: 100%; padding: 8px; margin: 5px 0 15px 0;
+    }
+    label { font-weight: bold; }
+    .btn {
+        padding: 10px; width: 100%;
+        background-color: #007bff; color: white;
+        border: none; cursor: pointer; margin-top: 10px;
+    }
+    .btn:hover { background-color: #0056b3; }
+    #notaFiscal {
+        margin-top: 25px; padding: 20px;
+        border: 2px solid #333; background: #f7f7f7;
+    }
+</style>
+</head>
+
+<body>
+
+<h2>Emissão de Nota Fiscal de Serviço (NFS-e)</h2>
+
+<label>Regime Tributário:</label>
+<select id="regime">
+    <option value="">Selecione...</option>
+    <option value="mei">MEI</option>
+    <option value="simples">Simples Nacional</option>
+    <option value="presumido">Lucro Presumido</option>
+    <option value="autonomo">Autônomo / RPA</option>
+</select>
+
+<label>Valor da Venda (R$):</label>
+<input type="number" id="valorVenda" step="0.01">
+
+<label>Itens Vendidos:</label>
+<textarea id="itens" placeholder="Liste os itens"></textarea>
+
+<h3>Impostos (%)</h3>
+
+<label>IRPF (%):</label>
+<input type="number" id="irpf" step="0.01">
+
+<label>PIS (%):</label>
+<input type="number" id="pis" step="0.01">
+
+<label>COFINS (%):</label>
+<input type="number" id="cofins" step="0.01">
+
+<label>INSS (%):</label>
+<input type="number" id="inss" step="0.01">
+
+<label>ISSQN (%):</label>
+<input type="number" id="issqn" step="0.01">
+
+<button class="btn" style="background: #0056b3" onclick="gerarPDF()">Gerar PDF</button>
+
+<div id="notaFiscal"></div>
+
+<script>
+
+let dadosNota = {};
+
+document.getElementById("regime").addEventListener("change", aplicarRegime);
+
+[
+    "valorVenda", "itens", "irpf", "pis",
+    "cofins", "inss", "issqn"
+].forEach(id => {
+    document.getElementById(id).addEventListener("input", gerarNFS);
+});
+
+function aplicarRegime() {
+    const r = document.getElementById("regime").value;
+
+    let IRPF = 0, PIS = 0, COFINS = 0, INSS = 0, ISS = 0;
+
+    if (r === "mei") {
+        IRPF = 0; PIS = 0; COFINS = 0; INSS = 0; ISS = 2;
+    }
+    if (r === "simples") {
+        IRPF = 0; PIS = 0; COFINS = 0; INSS = 0; ISS = 2;
+    }
+    if (r === "presumido") {
+        IRPF = 0; PIS = 0.65; COFINS = 3; INSS = 0; ISS = 5;
+    }
+    if (r === "autonomo") {
+        IRPF = 11; PIS = 0; COFINS = 0; INSS = 11; ISS = 5;
+    }
+
+    document.getElementById("irpf").value = IRPF;
+    document.getElementById("pis").value = PIS;
+    document.getElementById("cofins").value = COFINS;
+    document.getElementById("inss").value = INSS;
+    document.getElementById("issqn").value = ISS;
+
+    gerarNFS();
+}
+
+function gerarNFS() {
+
+    const valor = parseFloat(document.getElementById("valorVenda").value);
+    const itens = document.getElementById("itens").value.trim();
+
+    if (isNaN(valor)) {
+        document.getElementById("notaFiscal").innerHTML = "";
+        return;
+    }
+
+    const irpf = parseFloat(document.getElementById("irpf").value) || 0;
+    const pis = parseFloat(document.getElementById("pis").value) || 0;
+    const cofins = parseFloat(document.getElementById("cofins").value) || 0;
+    const inss = parseFloat(document.getElementById("inss").value) || 0;
+    const issqn = parseFloat(document.getElementById("issqn").value) || 0;
+
+    const vIRPF = valor * (irpf / 100);
+    const vPIS = valor * (pis / 100);
+    const vCOFINS = valor * (cofins / 100);
+    const vINSS = valor * (inss / 100);
+    const vISSQN = valor * (issqn / 100);
+
+    const totalImpostos = vIRPF + vPIS + vCOFINS + vINSS + vISSQN;
+    const valorLiquido = valor - totalImpostos;
+
+    dadosNota = {
+        itens, valor,
+        irpf, pis, cofins, inss, issqn,
+        vIRPF, vPIS, vCOFINS, vINSS, vISSQN,
+        totalImpostos, valorLiquido
+    };
+
+    document.getElementById("notaFiscal").innerHTML = `
+        <h2>📄 Nota Fiscal de Serviço</h2>
+        <p><strong>Itens:</strong><br>${itens.replace(/\n/g, "<br>")}</p>
+        <p><strong>Valor Bruto:</strong> R$ ${valor.toFixed(2)}</p>
+
+        <h3>Impostos</h3>
+        <p>IRPF (${irpf}%): R$ ${vIRPF.toFixed(2)}</p>
+        <p>PIS (${pis}%): R$ ${vPIS.toFixed(2)}</p>
+        <p>COFINS (${cofins}%): R$ ${vCOFINS.toFixed(2)}</p>
+        <p>INSS (${inss}%): R$ ${vINSS.toFixed(2)}</p>
+        <p>ISSQN (${issqn}%): R$ ${vISSQN.toFixed(2)}</p>
+
+        <h3>Totais</h3>
+        <p><strong>Total de Impostos:</strong> R$ ${totalImpostos.toFixed(2)}</p>
+        <p><strong>Valor Líquido:</strong> R$ ${valorLiquido.toFixed(2)}</p>
+    `;
+}
+
+function gerarPDF() {
+    if (!dadosNota.valor) {
+        alert("Preencha os dados primeiro.");
+        return;
+    }
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    let y = 10;
+
+    doc.setFontSize(18);
+    doc.text("Nota Fiscal de Serviço (NFS-e)", 10, y);
+    y += 10;
+
+    doc.setFontSize(12);
+
+    dadosNota.itens.split("\n").forEach(l => {
+        doc.text(" - " + l, 10, y);
+        y += 6;
+    });
+
+    y += 6;
+    doc.text("Valor da Venda: R$ " + dadosNota.valor.toFixed(2), 10, y);
+    y += 10;
+
+    doc.text("Impostos:", 10, y);
+    y += 8;
+
+    doc.text(`IRPF (${dadosNota.irpf}%): R$ ${dadosNota.vIRPF.toFixed(2)}`, 10, y); y += 6;
+    doc.text(`PIS (${dadosNota.pis}%): R$ ${dadosNota.vPIS.toFixed(2)}`, 10, y); y += 6;
+    doc.text(`COFINS (${dadosNota.cofins}%): R$ ${dadosNota.vCOFINS.toFixed(2)}`, 10, y); y += 6;
+    doc.text(`INSS (${dadosNota.inss}%): R$ ${dadosNota.vINSS.toFixed(2)}`, 10, y); y += 6;
+    doc.text(`ISSQN (${dadosNota.issqn}%): R$ ${dadosNota.vISSQN.toFixed(2)}`, 10, y); y += 10;
+
+    doc.setFontSize(14);
+    doc.text(`Total Impostos: R$ ${dadosNota.totalImpostos.toFixed(2)}`, 10, y); y += 8;
+    doc.text(`Valor Líquido: R$ ${dadosNota.valorLiquido.toFixed(2)}`, 10, y);
+
+    doc.save("NFS-e.pdf");
+}
+
+</script>
+
+</body>
+</html>
